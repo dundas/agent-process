@@ -2,7 +2,7 @@
  * Library API — Primary Interface for v2
  *
  * Products import these functions directly:
- *   import { agentStart, agentStop, agentStatus } from '@dundas/agent-runtime';
+ *   import { agentStart, agentStop, agentStatus } from '@derivativelabs/agent-runtime';
  *
  * Each function delegates to the appropriate platform ProcessManager
  * (launchd on macOS, systemd on Linux, pm2 on Windows).

@@ -1,4 +1,4 @@
-# CLAUDE.md — @dundas/agent-runtime
+# CLAUDE.md — @derivativelabs/agent-runtime
 
 ## What This Is
 

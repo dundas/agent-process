@@ -4,7 +4,7 @@
  * Shows how the agentbootup memory-sync daemon uses agent-runtime.
  */
 
-import { agentStart, agentStop, agentStatus } from '@dundas/agent-runtime';
+import { agentStart, agentStop, agentStatus } from '@derivativelabs/agent-runtime';
 import { resolve } from 'path';
 
 export async function startSync() {

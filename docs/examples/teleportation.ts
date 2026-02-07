@@ -5,7 +5,7 @@
  * with ~20 lines of agent-runtime library calls.
  */
 
-import { agentStart, agentStop, agentStatus, agentFleet } from '@dundas/agent-runtime';
+import { agentStart, agentStop, agentStatus, agentFleet } from '@derivativelabs/agent-runtime';
 import { resolve } from 'path';
 
 // ─── CLI Commands ────────────────────────────────────────

@@ -116,7 +116,7 @@ export class AgentServer {
     const customRoutes = this.routes.map((r) => `${r.method} ${r.path}`);
 
     return Response.json({
-      runtime: '@dundas/agent-runtime',
+      runtime: '@derivativelabs/agent-runtime',
       version: '0.1.0',
       routes: [...builtInRoutes, ...customRoutes],
     });

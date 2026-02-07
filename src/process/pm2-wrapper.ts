@@ -2,7 +2,7 @@
  * Promisified PM2 wrapper for Bun/TypeScript
  *
  * Wraps pm2's callback-based API into clean async/await interface.
- * Used by @dundas/agent-runtime to manage agent processes without
+ * Used by @derivativelabs/agent-runtime to manage agent processes without
  * exposing pm2 to end users.
  */
 
