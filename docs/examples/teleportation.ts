@@ -2,10 +2,10 @@
  * Example: Teleportation Integration
  *
  * Shows how teleportation replaces its custom 524-line daemon lifecycle
- * with ~20 lines of agent-runtime library calls.
+ * with ~20 lines of agent-process library calls.
  */
 
-import { agentStart, agentStop, agentStatus, agentFleet } from '@derivativelabs/agent-runtime';
+import { agentStart, agentStop, agentStatus, agentFleet } from '@derivativelabs/agent-process';
 import { resolve } from 'path';
 
 // ─── CLI Commands ────────────────────────────────────────

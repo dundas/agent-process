@@ -2,7 +2,7 @@
 /**
  * Minimal Brain Example
  *
- * Demonstrates the @derivativelabs/agent-runtime API.
+ * Demonstrates the @derivativelabs/agent-process API.
  * This is what a brain looks like with the runtime — ~30 lines instead of ~300.
  */
 

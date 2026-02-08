@@ -46,7 +46,7 @@ export interface AgentDefinition extends AgentConfig {
  * @example
  * ```typescript
  * // agent.config.ts
- * import { defineAgent } from '@derivativelabs/agent-runtime';
+ * import { defineAgent } from '@derivativelabs/agent-process';
  *
  * export default defineAgent({
  *   name: 'my-brain',

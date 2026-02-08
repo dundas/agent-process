@@ -103,12 +103,12 @@ export function setupSignals(callbacks: SignalCallbacks, options: { forceExitMs?
     if (shutdownInitiated) return; // Prevent double-shutdown
     shutdownInitiated = true;
 
-    console.log(`[agent-runtime] Received ${signal} — shutting down`);
+    console.log(`[agent-process] Received ${signal} — shutting down`);
     const result = callbacks.onShutdown();
 
     // Force exit if shutdown hangs
     const forceTimer = setTimeout(() => {
-      console.error('[agent-runtime] Shutdown timeout — forcing exit');
+      console.error('[agent-process] Shutdown timeout — forcing exit');
       process.exit(1);
     }, forceExitMs);
 
@@ -125,7 +125,7 @@ export function setupSignals(callbacks: SignalCallbacks, options: { forceExitMs?
   const sigintHandler = () => handleShutdown('SIGINT');
   const sigusr1Handler = () => {
     if (callbacks.onRestart) {
-      console.log('[agent-runtime] Received SIGUSR1 — restarting');
+      console.log('[agent-process] Received SIGUSR1 — restarting');
       callbacks.onRestart();
     }
   };

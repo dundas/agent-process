@@ -1,4 +1,4 @@
-# @derivativelabs/agent-runtime
+# @derivativelabs/agent-process
 
 Platform-native agent daemon runtime. Start, stop, and manage long-running agent processes using your OS's native service manager.
 
@@ -11,7 +11,7 @@ Platform-native agent daemon runtime. Start, stop, and manage long-running agent
 ## Install
 
 ```bash
-bun add @derivativelabs/agent-runtime
+bun add @derivativelabs/agent-process
 ```
 
 ## Library API (recommended)
@@ -19,7 +19,7 @@ bun add @derivativelabs/agent-runtime
 Products import library functions directly — no CLI needed:
 
 ```typescript
-import { agentStart, agentStop, agentStatus, agentFleet } from '@derivativelabs/agent-runtime';
+import { agentStart, agentStop, agentStatus, agentFleet } from '@derivativelabs/agent-process';
 
 // Start a daemon
 const handle = await agentStart({
@@ -49,8 +49,8 @@ await agentStop('my-agent');
 The daemon script uses `createAgent` to set up HTTP server, services, and lifecycle:
 
 ```typescript
-import { createAgent } from '@derivativelabs/agent-runtime';
-import { HeartbeatService } from '@derivativelabs/agent-runtime/services';
+import { createAgent } from '@derivativelabs/agent-process';
+import { HeartbeatService } from '@derivativelabs/agent-process/services';
 
 const agent = createAgent({
   name: 'my-brain',
@@ -90,7 +90,7 @@ agent remove my-agent    # Stop + uninstall
 Create `agent.config.ts` in your project root:
 
 ```typescript
-import { defineAgent } from '@derivativelabs/agent-runtime';
+import { defineAgent } from '@derivativelabs/agent-process';
 
 export default defineAgent({
   name: 'my-brain',

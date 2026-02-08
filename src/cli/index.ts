@@ -3,7 +3,7 @@
  * agent CLI — Process lifecycle management for agents
  *
  * This is a generic process manager. It knows nothing about messaging,
- * ADMP, or AgentDispatch. Those register into agent-runtime as services.
+ * ADMP, or AgentDispatch. Those register into agent-process as services.
  *
  * Usage:
  *   agent start           Start the agent defined in cwd
@@ -59,7 +59,7 @@ Examples:
   agent remove decisive-gm       # Stop + uninstall from fleet
 
 Messaging and dispatch are handled by AgentDispatch, which
-registers into agent-runtime as a service/transport.
+registers into agent-process as a service/transport.
 `);
 }
 

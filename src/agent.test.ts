@@ -94,7 +94,7 @@ test('root endpoint lists routes', async () => {
 
   const res = await fetch('http://localhost:19880/');
   const body = await res.json();
-  expect(body.runtime).toBe('@derivativelabs/agent-runtime');
+  expect(body.runtime).toBe('@derivativelabs/agent-process');
   expect(body.routes).toContain('/health');
 
   await agent.stop();

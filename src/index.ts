@@ -1,11 +1,11 @@
 /**
- * @derivativelabs/agent-runtime v2.0
+ * @derivativelabs/agent-process v2.0
  *
  * Standardized agent daemon runtime for portfolio brains.
  * Library-first API with platform-native process management.
  *
  * Library usage (recommended for products):
- *   import { agentStart, agentStop, agentStatus } from '@derivativelabs/agent-runtime';
+ *   import { agentStart, agentStop, agentStatus } from '@derivativelabs/agent-process';
  *
  *   const handle = await agentStart({
  *     name: 'my-agent',
@@ -14,8 +14,8 @@
  *   });
  *
  * In-process usage (for the agent process itself):
- *   import { createAgent } from '@derivativelabs/agent-runtime';
- *   import { HeartbeatService } from '@derivativelabs/agent-runtime/services';
+ *   import { createAgent } from '@derivativelabs/agent-process';
+ *   import { HeartbeatService } from '@derivativelabs/agent-process/services';
  *
  *   const agent = createAgent({ name: 'my-brain', port: 8080, services: [...] });
  *   await agent.start();

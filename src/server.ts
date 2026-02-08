@@ -91,7 +91,7 @@ export class AgentServer {
           try {
             return await route.handler(req);
           } catch (err) {
-            console.error(`[agent-runtime] Route error ${method} ${pathname}:`, err);
+            console.error(`[agent-process] Route error ${method} ${pathname}:`, err);
             return Response.json({ error: String(err) }, { status: 500 });
           }
         }
@@ -100,14 +100,14 @@ export class AgentServer {
       },
     });
 
-    console.log(`[agent-runtime] HTTP server listening on http://${this.config.hostname ?? 'localhost'}:${this.config.port}`);
+    console.log(`[agent-process] HTTP server listening on http://${this.config.hostname ?? 'localhost'}:${this.config.port}`);
   }
 
   async stop(): Promise<void> {
     if (this.server) {
       this.server.stop(true);
       this.server = null;
-      console.log('[agent-runtime] HTTP server stopped');
+      console.log('[agent-process] HTTP server stopped');
     }
   }
 
@@ -116,7 +116,7 @@ export class AgentServer {
     const customRoutes = this.routes.map((r) => `${r.method} ${r.path}`);
 
     return Response.json({
-      runtime: '@derivativelabs/agent-runtime',
+      runtime: '@derivativelabs/agent-process',
       version: '0.1.0',
       routes: [...builtInRoutes, ...customRoutes],
     });

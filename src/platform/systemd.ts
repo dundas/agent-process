@@ -54,7 +54,7 @@ function checkLinger(): boolean {
     const enabled = output.includes('Linger=yes');
     if (!enabled) {
       console.warn(
-        `[agent-runtime] WARNING: Linger not enabled. Services will stop on logout.\n` +
+        `[agent-process] WARNING: Linger not enabled. Services will stop on logout.\n` +
           `  Enable with: sudo loginctl enable-linger ${user}`
       );
     }

@@ -1,10 +1,10 @@
 /**
  * Example: AgentDispatch Integration
  *
- * Shows how AgentDispatch uses agent-runtime to manage its inbox processor.
+ * Shows how AgentDispatch uses agent-process to manage its inbox processor.
  */
 
-import { agentStart, agentStop, agentStatus } from '@derivativelabs/agent-runtime';
+import { agentStart, agentStop, agentStatus } from '@derivativelabs/agent-process';
 import { resolve } from 'path';
 
 export async function startInbox() {

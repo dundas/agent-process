@@ -1,10 +1,10 @@
 /**
  * Example: Memory Sync Integration
  *
- * Shows how the agentbootup memory-sync daemon uses agent-runtime.
+ * Shows how the agentbootup memory-sync daemon uses agent-process.
  */
 
-import { agentStart, agentStop, agentStatus } from '@derivativelabs/agent-runtime';
+import { agentStart, agentStop, agentStatus } from '@derivativelabs/agent-process';
 import { resolve } from 'path';
 
 export async function startSync() {
