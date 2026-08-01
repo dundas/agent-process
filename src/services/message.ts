@@ -5,7 +5,7 @@
  * Handles ack/nack lifecycle automatically.
  */
 
-import type { Service, ServiceContext, TransportMessage } from '../service';
+import { normalizeTransportMessage, type Service, type ServiceContext, type TransportMessage } from '../service';
 
 export type MessageHandler = (message: TransportMessage, ctx: ServiceContext) => void | Promise<void>;
 
@@ -16,6 +16,10 @@ export interface MessageServiceConfig {
   handlers: Record<string, MessageHandler>;
   /** Fallback handler for unrecognized subjects */
   fallback?: MessageHandler;
+  /** Handler routing key. Defaults to subject for backward compatibility. */
+  routeBy?: 'subject' | 'type';
+  /** Transport-generic types that should route by subject. Default: ['notification'] */
+  genericTypes?: readonly string[];
   /** Register a webhook route instead of polling. Default: false */
   webhookPath?: string;
 }
@@ -48,7 +52,7 @@ export class MessageService implements Service {
     if (this.config.webhookPath) {
       ctx.server.addRoute('POST', this.config.webhookPath, async (req) => {
         try {
-          const message = await req.json() as TransportMessage;
+          const message = normalizeTransportMessage(await req.json());
           await this.handleMessage(message);
           return Response.json({ ok: true });
         } catch (err) {
@@ -104,13 +108,13 @@ export class MessageService implements Service {
 
       try {
         await this.handleMessage(message);
-        await this.ctx.transport.ackMessage(message.id);
+        await this.ctx.transport.ackMessage(message.message_id ?? message.id);
         this.stats.processed++;
       } catch (err) {
         console.error(`[message] Handler error for "${message.subject}":`, err);
         this.stats.errors++;
         this.stats.lastError = String(err);
-        await this.ctx.transport.nackMessage(message.id);
+        await this.ctx.transport.nackMessage(message.message_id ?? message.id);
       }
     } catch (err) {
       // Transport-level error (connection failure, etc.)
@@ -123,7 +127,13 @@ export class MessageService implements Service {
   private async handleMessage(message: TransportMessage): Promise<void> {
     if (!this.ctx) return;
 
-    const handler = this.config.handlers[message.subject];
+    // Preserve the historical subject-keyed contract unless the consumer opts
+    // into typed transport routing explicitly.
+    const genericTypes = this.config.genericTypes ?? ['notification'];
+    const routingKey = this.config.routeBy === 'type' && message.type && !genericTypes.includes(message.type)
+      ? message.type
+      : message.subject;
+    const handler = routingKey !== undefined ? this.config.handlers[routingKey] : undefined;
 
     if (handler) {
       await handler(message, this.ctx);

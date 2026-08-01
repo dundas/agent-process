@@ -24,7 +24,7 @@ import { cmdHealth } from './commands/health';
 import { cmdRemove } from './commands/remove';
 import { cmdInstall } from './commands/install';
 
-const VERSION = '2.0.0';
+const VERSION = (await Bun.file(new URL('../../package.json', import.meta.url)).json()).version;
 
 function printHelp() {
   console.log(`

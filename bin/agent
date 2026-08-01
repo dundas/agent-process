@@ -1,2 +1,4 @@
 #!/usr/bin/env bun
-import '../src/cli/index.ts';
+const sourceCli = new URL('../src/cli/index.ts', import.meta.url);
+const compiledCli = new URL('../dist/cli/index.js', import.meta.url);
+await import((await Bun.file(sourceCli).exists() ? sourceCli : compiledCli).href);

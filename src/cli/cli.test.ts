@@ -4,11 +4,12 @@ import { writeFileSync, unlinkSync, existsSync, mkdirSync } from 'fs';
 import { join, resolve } from 'path';
 import { tmpdir } from 'os';
 
-const AGENT_CLI = resolve(__dirname, '../../bin/agent');
+const AGENT_CLI = resolve(__dirname, '../../dist/cli/index.js');
 const TEST_DIR = join(tmpdir(), 'dundas-cli-test-' + Date.now());
 const TEST_SCRIPT = join(TEST_DIR, 'daemon.ts');
 const TEST_CONFIG = join(TEST_DIR, 'agent.config.ts');
 const TEST_NAME = 'cli-test-agent';
+const PACKAGE_VERSION = (await Bun.file(resolve(__dirname, '../../package.json')).json()).version;
 
 function runCli(args: string, cwd?: string): { stdout: string; stderr: string; code: number } {
   try {
@@ -29,6 +30,10 @@ function runCli(args: string, cwd?: string): { stdout: string; stderr: string; c
 }
 
 beforeAll(() => {
+  // Exercise the exact compiled CLI entrypoint shipped to consumers. The
+  // package smoke separately verifies the installed bin shim resolves it.
+  execSync('bun run build', { cwd: resolve(__dirname, '../..'), stdio: 'pipe' });
+
   // Create test directory and files
   mkdirSync(TEST_DIR, { recursive: true });
 
@@ -94,7 +99,7 @@ afterAll(() => {
 describe('CLI help and version', () => {
   test('--help prints usage information', () => {
     const result = runCli('--help');
-    expect(result.stdout).toContain('agent v2.0.0');
+    expect(result.stdout).toContain(`agent v${PACKAGE_VERSION}`);
     expect(result.stdout).toContain('Process Commands');
     expect(result.stdout).toContain('install');
     expect(result.stdout).toContain('start');
@@ -105,19 +110,19 @@ describe('CLI help and version', () => {
 
   test('-h prints usage (short flag)', () => {
     const result = runCli('-h');
-    expect(result.stdout).toContain('agent v2.0.0');
+    expect(result.stdout).toContain(`agent v${PACKAGE_VERSION}`);
     expect(result.code).toBe(0);
   });
 
   test('--version prints version', () => {
     const result = runCli('--version');
-    expect(result.stdout).toContain('agent v2.0.0');
+    expect(result.stdout).toContain(`agent v${PACKAGE_VERSION}`);
     expect(result.code).toBe(0);
   });
 
   test('-v prints version (short flag)', () => {
     const result = runCli('-v');
-    expect(result.stdout).toContain('2.0.0');
+    expect(result.stdout).toContain(PACKAGE_VERSION);
     expect(result.code).toBe(0);
   });
 
