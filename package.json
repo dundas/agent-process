@@ -1,29 +1,48 @@
 {
   "name": "@derivativelabs/agent-process",
-  "version": "2.0.0",
+  "version": "2.1.2",
   "description": "Platform-native agent daemon runtime. Library-first API (agentStart/agentStop/agentFleet) with launchd (macOS), systemd (Linux), and pm2 (Windows) backends.",
   "type": "module",
-  "main": "src/index.ts",
-  "types": "src/index.ts",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "bin": {
     "agent": "./bin/agent"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./platform": "./src/platform/index.ts",
-    "./services": "./src/services/index.ts",
-    "./transports": "./src/transports/index.ts",
-    "./process": "./src/process/index.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./platform": {
+      "types": "./dist/platform/index.d.ts",
+      "import": "./dist/platform/index.js"
+    },
+    "./services": {
+      "types": "./dist/services/index.d.ts",
+      "import": "./dist/services/index.js"
+    },
+    "./transports": {
+      "types": "./dist/transports/index.d.ts",
+      "import": "./dist/transports/index.js"
+    },
+    "./process": {
+      "types": "./dist/process/index.d.ts",
+      "import": "./dist/process/index.js"
+    }
   },
   "files": [
-    "src/**/*.ts",
+    "dist/**",
     "bin/**",
     "README.md"
   ],
   "scripts": {
     "typecheck": "bun x tsc --noEmit",
     "test": "bun test",
-    "build": "bun build src/index.ts --outdir dist --target node"
+    "build": "bun scripts/build.ts",
+    "prepare": "bun run build",
+    "smoke:pm2": "bun run build && bun scripts/smoke-pm2.ts",
+    "smoke:package": "bun scripts/smoke-package.ts",
+    "audit:package": "bun scripts/smoke-package.ts --audit"
   },
   "keywords": [
     "agent",
@@ -46,7 +65,7 @@
   },
   "dependencies": {},
   "optionalDependencies": {
-    "pm2": "^5.0.0"
+    "pm2": "^7.0.3"
   },
   "devDependencies": {
     "bun-types": "latest",

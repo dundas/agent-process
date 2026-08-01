@@ -6,8 +6,6 @@
  * exposing pm2 to end users.
  */
 
-import pm2Raw from 'pm2';
-
 // ─── Types ──────────────────────────────────────────────
 
 export interface StartOptions {
@@ -89,6 +87,7 @@ export interface SendPacket {
 
 export class PM2 {
   private connected = false;
+  private client: any = null;
 
   /** Whether the wrapper is connected to pm2 daemon. */
   get isConnected(): boolean {
@@ -97,6 +96,12 @@ export class PM2 {
 
   /** Connect to pm2 daemon. Launches daemon if not running. */
   async connect(noDaemon: boolean = false): Promise<void> {
+    // Keep PM2 genuinely optional on launchd/systemd hosts. A computed import also
+    // prevents the public TypeScript surface from requiring PM2's declarations.
+    const moduleName = 'pm2';
+    const imported = await import(moduleName);
+    this.client = imported.default ?? imported;
+
     return new Promise((resolve, reject) => {
       const cb = (err: Error | null) => {
         if (err) reject(err);
@@ -107,23 +112,25 @@ export class PM2 {
       };
 
       if (noDaemon) {
-        pm2Raw.connect(true, cb);
+        this.client.connect(true, cb);
       } else {
-        pm2Raw.connect(cb);
+        this.client.connect(cb);
       }
     });
   }
 
   /** Disconnect from pm2 daemon. */
   disconnect(): void {
-    pm2Raw.disconnect();
+    this.client?.disconnect();
+    this.client = null;
     this.connected = false;
   }
 
   /** Kill the pm2 daemon and all managed processes. */
   async killDaemon(): Promise<void> {
+    this.ensureConnected();
     return new Promise((resolve, reject) => {
-      pm2Raw.killDaemon((err) => {
+      this.client.killDaemon((err: Error | null) => {
         if (err) reject(err);
         else resolve();
       });
@@ -134,7 +141,7 @@ export class PM2 {
   async start(options: StartOptions): Promise<ProcessDescription[]> {
     this.ensureConnected();
     return new Promise((resolve, reject) => {
-      pm2Raw.start(options as any, (err, proc) => {
+      this.client.start(options as any, (err: Error | null, proc: unknown) => {
         if (err) reject(err);
         else resolve(proc as any as ProcessDescription[]);
       });
@@ -145,7 +152,7 @@ export class PM2 {
   async startFile(configPath: string): Promise<ProcessDescription[]> {
     this.ensureConnected();
     return new Promise((resolve, reject) => {
-      pm2Raw.start(configPath, (err, proc) => {
+      this.client.start(configPath, (err: Error | null, proc: unknown) => {
         if (err) reject(err);
         else resolve(proc as any as ProcessDescription[]);
       });
@@ -156,7 +163,7 @@ export class PM2 {
   async stop(process: string | number): Promise<void> {
     this.ensureConnected();
     return new Promise((resolve, reject) => {
-      pm2Raw.stop(process as any, (err) => {
+      this.client.stop(process as any, (err: Error | null) => {
         if (err) reject(err);
         else resolve();
       });
@@ -167,7 +174,7 @@ export class PM2 {
   async restart(process: string | number): Promise<void> {
     this.ensureConnected();
     return new Promise((resolve, reject) => {
-      pm2Raw.restart(process as any, (err) => {
+      this.client.restart(process as any, (err: Error | null) => {
         if (err) reject(err);
         else resolve();
       });
@@ -178,7 +185,7 @@ export class PM2 {
   async reload(process: string | number): Promise<void> {
     this.ensureConnected();
     return new Promise((resolve, reject) => {
-      pm2Raw.reload(process as any, (err) => {
+      this.client.reload(process as any, (err: Error | null) => {
         if (err) reject(err);
         else resolve();
       });
@@ -189,7 +196,7 @@ export class PM2 {
   async delete(process: string | number): Promise<void> {
     this.ensureConnected();
     return new Promise((resolve, reject) => {
-      pm2Raw.delete(process as any, (err) => {
+      this.client.delete(process as any, (err: Error | null) => {
         if (err) reject(err);
         else resolve();
       });
@@ -200,7 +207,7 @@ export class PM2 {
   async list(): Promise<ProcessDescription[]> {
     this.ensureConnected();
     return new Promise((resolve, reject) => {
-      pm2Raw.list((err, list) => {
+      this.client.list((err: Error | null, list: unknown) => {
         if (err) reject(err);
         else resolve(list as any as ProcessDescription[]);
       });
@@ -211,7 +218,7 @@ export class PM2 {
   async describe(process: string | number): Promise<ProcessDescription[]> {
     this.ensureConnected();
     return new Promise((resolve, reject) => {
-      pm2Raw.describe(process as any, (err, desc) => {
+      this.client.describe(process as any, (err: Error | null, desc: unknown) => {
         if (err) reject(err);
         else resolve(desc as any as ProcessDescription[]);
       });
@@ -222,7 +229,7 @@ export class PM2 {
   async launchBus(): Promise<Bus> {
     this.ensureConnected();
     return new Promise((resolve, reject) => {
-      pm2Raw.launchBus((err, bus) => {
+      this.client.launchBus((err: Error | null, bus: unknown) => {
         if (err) reject(err);
         else resolve(bus as any as Bus);
       });
@@ -233,7 +240,7 @@ export class PM2 {
   async sendMessage(pmId: number, packet: SendPacket): Promise<void> {
     this.ensureConnected();
     return new Promise((resolve, reject) => {
-      pm2Raw.sendDataToProcessId(pmId, packet as any, (err) => {
+      this.client.sendDataToProcessId(pmId, packet as any, (err: Error | null) => {
         if (err) reject(err);
         else resolve();
       });
@@ -244,7 +251,7 @@ export class PM2 {
   async sendSignal(signal: string, process: string): Promise<void> {
     this.ensureConnected();
     return new Promise((resolve, reject) => {
-      pm2Raw.sendSignalToProcessName(signal, process, (err) => {
+      this.client.sendSignalToProcessName(signal, process, (err: Error | null) => {
         if (err) reject(err);
         else resolve();
       });
@@ -256,12 +263,12 @@ export class PM2 {
     this.ensureConnected();
     return new Promise((resolve, reject) => {
       if (process !== undefined) {
-        pm2Raw.flush(process as any, (err) => {
+        this.client.flush(process as any, (err: Error | null) => {
           if (err) reject(err);
           else resolve();
         });
       } else {
-        pm2Raw.flush((err: any) => {
+        this.client.flush(undefined, (err: Error | null) => {
           if (err) reject(err);
           else resolve();
         });

@@ -3,3 +3,6 @@ export type { HeartbeatConfig } from './heartbeat';
 
 export { MessageService } from './message';
 export type { MessageServiceConfig, MessageHandler } from './message';
+
+export { ScheduledService } from './scheduled';
+export type { ScheduledConfig, ScheduledControls } from './scheduled';

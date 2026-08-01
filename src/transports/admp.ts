@@ -7,7 +7,7 @@
  * Extracted from agentdispatch/brain/lib/admp.ts and generalized.
  */
 
-import type { Transport, TransportMessage } from '../service';
+import { normalizeTransportMessage, type Transport, type TransportMessage } from '../service';
 
 export interface ADMPConfig {
   /** AgentDispatch hub URL */
@@ -75,7 +75,8 @@ export class ADMPTransport implements Transport {
   // ─── Transport Interface ────────────────────────────────
 
   async connect(): Promise<void> {
-    // Register with hub
+    // Registration is the only path that establishes credentials. Do not expose
+    // a credential override until this transport implements ADMP signed requests.
     const registration = await this.register();
     this.secretKey = registration.secret_key;
     this.connected = true;
@@ -97,15 +98,16 @@ export class ADMPTransport implements Transport {
     this.secretKey = null;
   }
 
-  async sendMessage(params: { to: string; subject: string; body: unknown }): Promise<void> {
+  async sendMessage(params: { to: string; type?: string; subject: string; body: unknown }): Promise<void> {
     await this.pushMessage({
       to: params.to,
+      type: params.type,
       subject: params.subject,
       body: params.body,
     });
   }
 
-  async postToGroup(params: { groupId: string; subject: string; body: unknown }): Promise<void> {
+  async postToGroup(params: { groupId: string; type?: string; subject: string; body: unknown }): Promise<void> {
     await this.postGroupMessage(params);
   }
 
@@ -232,6 +234,7 @@ export class ADMPTransport implements Transport {
   /** Post message to group (fans out to all members) */
   async postGroupMessage(params: {
     groupId: string;
+    type?: string;
     subject: string;
     body: unknown;
     correlationId?: string;
@@ -243,6 +246,7 @@ export class ADMPTransport implements Transport {
         'X-Agent-ID': this.config.agentId,
       },
       body: JSON.stringify({
+        ...(params.type === undefined ? {} : { type: params.type }),
         subject: params.subject,
         body: params.body,
         correlation_id: params.correlationId,
@@ -295,15 +299,21 @@ export class ADMPTransport implements Transport {
       throw new Error(`Pull inbox failed: ${await response.text()}`);
     }
 
-    return (await response.json()) as TransportMessage;
+    // Hub returns { message_id, envelope: { type, from, to, subject, body, ... }, lease_until, attempts }
+    // Transform to TransportMessage { id, from, subject, body, timestamp }
+    // Note: envelope.type is the routing key (e.g., "work_order", "bug_report")
+    //       envelope.subject is the human-readable title
+    return normalizeTransportMessage(await response.json());
   }
 
   /** Push a direct message to another agent's inbox */
-  async pushMessage(params: { to: string; subject: string; body: unknown }): Promise<void> {
+  async pushMessage(params: { to: string; type?: string; subject: string; body: unknown }): Promise<void> {
     const message = {
       version: '1.0',
       id: crypto.randomUUID(),
-      type: 'notification',
+      // MessageService dispatches on the envelope type, so preserve the caller's
+      // routing key across a send/pull round trip.
+      type: params.type ?? 'notification',
       from: this.config.agentId,
       to: params.to,
       subject: params.subject,

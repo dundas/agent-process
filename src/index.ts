@@ -61,6 +61,7 @@ export type { Service, ServiceContext, Transport, TransportMessage } from './ser
 // Services (re-export for convenience)
 export { HeartbeatService } from './services/heartbeat';
 export { MessageService } from './services/message';
+export { ScheduledService } from './services/scheduled';
 
 // Transports (re-export for convenience)
 export { ADMPTransport } from './transports/admp';
