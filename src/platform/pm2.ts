@@ -221,13 +221,19 @@ export class PM2Manager implements ProcessManager {
     });
 
     if (opts?.follow) {
-      await new Promise<void>((resolve) => {
-        child.on('close', () => resolve());
-        process.on('SIGINT', () => {
-          child.kill();
-          resolve();
+      const onSigint = () => {
+        child.kill();
+      };
+      try {
+        await new Promise<void>((resolve) => {
+          child.on('close', () => resolve());
+          process.on('SIGINT', onSigint);
         });
-      });
+      } finally {
+        // Always remove our listener so repeated `agent logs -f` calls don't
+        // accumulate SIGINT handlers on the process.
+        process.off('SIGINT', onSigint);
+      }
     } else {
       await new Promise<void>((resolve) => {
         child.on('close', () => resolve());

@@ -308,13 +308,19 @@ export class SystemdManager implements ProcessManager {
     if (opts?.follow) {
       args.push('-f');
       const child = spawn(args[0], args.slice(1), { stdio: 'inherit' });
-      await new Promise<void>((resolve) => {
-        child.on('close', () => resolve());
-        process.on('SIGINT', () => {
-          child.kill();
-          resolve();
+      const onSigint = () => {
+        child.kill();
+      };
+      try {
+        await new Promise<void>((resolve) => {
+          child.on('close', () => resolve());
+          process.on('SIGINT', onSigint);
         });
-      });
+      } finally {
+        // Always remove our listener so repeated `agent logs -f` calls don't
+        // accumulate SIGINT handlers on the process.
+        process.off('SIGINT', onSigint);
+      }
     } else {
       const output = exec(args.join(' '), { ignoreError: true });
       if (output) console.log(output);

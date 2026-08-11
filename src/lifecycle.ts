@@ -5,6 +5,7 @@
  * Extracted from decisive_redux/brain and agentbootup daemon patterns.
  */
 
+import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 
@@ -37,6 +38,33 @@ function isProcessRunning(pid: number): boolean {
   }
 }
 
+/**
+ * Get the start time of a running process as a human-readable date string.
+ * Returns null if it cannot be determined (e.g. on platforms without `ps`).
+ */
+function getProcessStartTime(pid: number): string | null {
+  try {
+    return execSync(`ps -p ${pid} -o lstart=`, { encoding: 'utf-8', timeout: 5000 }).trim();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Returns true if the process identified by `pid` started at or before the
+ * given ISO timestamp (allowing for a small clock skew). Returns true
+ * (conservative) when the start time cannot be determined, so we never
+ * accidentally clobber a live agent's lock due to a failed `ps` lookup.
+ */
+function isProcessStartedBefore(pid: number, sinceIso: string): boolean {
+  const startTime = getProcessStartTime(pid);
+  if (!startTime) return true; // conservative: assume it's the original holder
+  const startMs = Date.parse(startTime);
+  const sinceMs = Date.parse(sinceIso);
+  if (isNaN(startMs) || isNaN(sinceMs)) return true; // conservative
+  return startMs <= sinceMs + 2000; // 2s skew tolerance
+}
+
 export function acquireLock(agentName: string, options: LockOptions = {}): ProcessLock | null {
   const lockDir = options.lockDir || defaultLockDir();
   const lockName = options.lockName || `${agentName}.lock`;
@@ -53,11 +81,20 @@ export function acquireLock(agentName: string, options: LockOptions = {}): Proce
       const existing: ProcessLock = JSON.parse(fs.readFileSync(lockFile, 'utf-8'));
 
       if (isProcessRunning(existing.pid)) {
-        return null; // Another instance is running
+        // The PID is alive, but it could be a recycled PID: the original holder
+        // died and the OS reused its PID for an unrelated process. Verify the
+        // running process started before the lock was acquired; if it started
+        // after, the PID was recycled and the lock is safe to reclaim.
+        if (existing.acquiredAt && !isProcessStartedBefore(existing.pid, existing.acquiredAt)) {
+          // PID recycled after lock was acquired — clear stale lock
+          fs.unlinkSync(lockFile);
+        } else {
+          return null; // Another instance is genuinely running
+        }
+      } else {
+        // Stale lock — remove it
+        fs.unlinkSync(lockFile);
       }
-
-      // Stale lock — remove it
-      fs.unlinkSync(lockFile);
     } catch {
       // Corrupt lock file — remove it
       fs.unlinkSync(lockFile);
@@ -115,9 +152,17 @@ export function setupSignals(callbacks: SignalCallbacks, options: { forceExitMs?
     // Don't let the timer prevent exit
     if (forceTimer.unref) forceTimer.unref();
 
+    const clearForceTimer = () => clearTimeout(forceTimer);
+
     // If onShutdown returns a promise, wait for it
     if (result && typeof (result as Promise<void>).then === 'function') {
-      (result as Promise<void>).then(() => process.exit(0)).catch(() => process.exit(1));
+      (result as Promise<void>)
+        .then(() => { clearForceTimer(); process.exit(0); })
+        .catch(() => { clearForceTimer(); process.exit(1); });
+    } else {
+      // Synchronous shutdown completed — disarm the force-exit timer so it
+      // cannot fire later and spuriously kill the process.
+      clearForceTimer();
     }
   };
 

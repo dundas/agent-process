@@ -375,15 +375,21 @@ export class LaunchdManager implements ProcessManager {
       const child = spawn('tail', ['-f', ...existingFiles], {
         stdio: 'inherit',
       });
-      // The child will stream until the process is killed
-      await new Promise<void>((resolve) => {
-        child.on('close', () => resolve());
-        // Handle SIGINT gracefully
-        process.on('SIGINT', () => {
-          child.kill();
-          resolve();
+      const onSigint = () => {
+        child.kill();
+      };
+      try {
+        // The child will stream until the process is killed
+        await new Promise<void>((resolve) => {
+          child.on('close', () => resolve());
+          // Handle SIGINT gracefully
+          process.on('SIGINT', onSigint);
         });
-      });
+      } finally {
+        // Always remove our listener so repeated `agent logs -f` calls don't
+        // accumulate SIGINT handlers on the process.
+        process.off('SIGINT', onSigint);
+      }
     } else {
       for (const file of existingFiles) {
         const output = exec(`tail -n ${lines} "${file}"`, { ignoreError: true });

@@ -46,6 +46,13 @@ export class AgentServer {
     this.routes.push({ method: method.toUpperCase(), path, handler });
   }
 
+  /** Remove a previously registered route handler. No-op if not found. */
+  removeRoute(method: string, path: string): void {
+    const m = method.toUpperCase();
+    const i = this.routes.findIndex((r) => r.method === m && r.path === path);
+    if (i >= 0) this.routes.splice(i, 1);
+  }
+
   /** Set the status provider function (called by Agent class) */
   setStatusProvider(fn: () => AgentStatus): void {
     this.statusProvider = fn;

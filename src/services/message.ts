@@ -83,6 +83,13 @@ export class MessageService implements Service {
       this.timer = null;
     }
 
+    // Unregister the webhook route so a restart doesn't leave a stale route
+    // bound to a stopped service. Optional chaining keeps this compatible with
+    // minimal/mock servers that only implement addRoute.
+    if (this.config.webhookPath) {
+      this.ctx?.server?.removeRoute?.('POST', this.config.webhookPath);
+    }
+
     console.log('[message] Stopped');
   }
 
