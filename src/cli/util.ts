@@ -42,16 +42,32 @@ export function parseArgs(args: string[]): { flags: Record<string, string | bool
  * Returns [name, config?] where config is set if loaded from file.
  */
 export async function resolveAgentName(args: string[]): Promise<[string, AgentDefinition | null]> {
-  const { positional } = parseArgs(args);
+  const { positional, flags } = parseArgs(args);
+  const worktreeFlag = flags['worktree'] === true;
 
   if (positional.length > 0) {
+    // A positional name is the authoritative service identity — typically the
+    // full name copied from `agent fleet` (e.g. `my-agent-a1b2c3d4`). It is
+    // returned as-is and never re-suffixed, so `agent logs <fleet-name>
+    // --worktree` does not double-suffix into a non-existent service. To apply
+    // worktree resolution, omit the positional and run from the worktree dir.
+    if (worktreeFlag) {
+      console.warn('Warning: --worktree is ignored when an explicit agent name is given;');
+      console.warn('         the name is used as-is. To resolve the worktree identity, omit the');
+      console.warn('         name and run from the worktree directory with --worktree.');
+    }
     return [positional[0], null];
   }
 
-  // Try loading config from cwd
+  // Try loading config from cwd. Forward the --worktree flag so management
+  // commands (stop/restart/logs/health/remove) resolve the same suffixed
+  // identity that `start --worktree` / `install --worktree` installed.
+  // Without this, `agent start --worktree` would install `name-<suffix>` but
+  // `agent stop` would look up the bare `name` and fail to find the service.
   const configPath = findConfigPath();
   if (configPath) {
-    const config = await loadConfig();
+    const worktreeOpt = worktreeFlag ? { worktree: true } : undefined;
+    const config = await loadConfig(undefined, worktreeOpt);
     return [config.name, config];
   }
 

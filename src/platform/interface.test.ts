@@ -63,6 +63,16 @@ describe('interface types', () => {
     expect(states).toHaveLength(4);
   });
 
+  test('AgentStatusInfo supports optional workingDirectory', () => {
+    const info: AgentStatusInfo = {
+      name: 'test',
+      state: 'online',
+      platform: 'launchd',
+      workingDirectory: '/path/to/worktree',
+    };
+    expect(info.workingDirectory).toBe('/path/to/worktree');
+  });
+
   test('LogOptions defaults', () => {
     const opts: LogOptions = {};
     expect(opts.lines).toBeUndefined();

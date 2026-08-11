@@ -7,7 +7,7 @@
  */
 
 import { execSync, spawn } from 'child_process';
-import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
 import { dirname, join, resolve } from 'path';
 import { resolveBunPath, buildServicePath } from './detect';
@@ -32,6 +32,23 @@ function getServiceName(name: string): string {
 
 function getUnitPath(name: string): string {
   return join(UNIT_DIR, `${getServiceName(name)}.service`);
+}
+
+/**
+ * Read the WorkingDirectory embedded in the installed unit file. Returns
+ * undefined when the agent isn't installed or the value can't be parsed.
+ */
+function readWorkDirFromUnit(name: string): string | undefined {
+  const unitPath = getUnitPath(name);
+  if (!existsSync(unitPath)) return undefined;
+  try {
+    const content = readFileSync(unitPath, 'utf-8');
+    const match = content.match(/^WorkingDirectory=(.+)$/m);
+    if (match) return match[1].trim();
+  } catch {
+    // unit file missing or unreadable
+  }
+  return undefined;
 }
 
 function exec(cmd: string, options?: { ignoreError?: boolean }): string {
@@ -246,6 +263,7 @@ export class SystemdManager implements ProcessManager {
         pid: pid && pid > 0 ? pid : undefined,
         memory,
         platform: 'systemd',
+        workingDirectory: readWorkDirFromUnit(name),
       };
     } catch {
       return { name, state: 'unknown', platform: 'systemd' };
@@ -289,7 +307,7 @@ export class SystemdManager implements ProcessManager {
             state = 'unknown';
         }
 
-        results.push({ name, state, platform: 'systemd' });
+        results.push({ name, state, platform: 'systemd', workingDirectory: readWorkDirFromUnit(name) });
       }
 
       return results;
@@ -308,13 +326,19 @@ export class SystemdManager implements ProcessManager {
     if (opts?.follow) {
       args.push('-f');
       const child = spawn(args[0], args.slice(1), { stdio: 'inherit' });
-      await new Promise<void>((resolve) => {
-        child.on('close', () => resolve());
-        process.on('SIGINT', () => {
-          child.kill();
-          resolve();
+      const onSigint = () => {
+        child.kill();
+      };
+      try {
+        await new Promise<void>((resolve) => {
+          child.on('close', () => resolve());
+          process.on('SIGINT', onSigint);
         });
-      });
+      } finally {
+        // Always remove our listener so repeated `agent logs -f` calls don't
+        // accumulate SIGINT handlers on the process.
+        process.off('SIGINT', onSigint);
+      }
     } else {
       const output = exec(args.join(' '), { ignoreError: true });
       if (output) console.log(output);

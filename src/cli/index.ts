@@ -49,8 +49,10 @@ Options:
 
 Examples:
   agent install                  # Install service config (plist/unit/pm2)
+  agent install --worktree       # Install with per-worktree isolation
   agent start                    # Install + start agent from agent.config.ts
   agent start --foreground       # Start in foreground (no daemon)
+  agent start --worktree         # Isolate per git worktree (unique identity)
   agent fleet                    # Show all running agents
   agent logs decisive-gm         # Tail logs from decisive-gm
   agent logs -f decisive-gm      # Stream logs (follow mode)
@@ -78,7 +80,7 @@ if (command === '--version' || command === '-v') {
 try {
   switch (command) {
     case 'install':
-      await cmdInstall();
+      await cmdInstall(args);
       break;
     case 'start':
       await cmdStart(args);

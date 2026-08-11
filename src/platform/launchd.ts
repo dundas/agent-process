@@ -78,6 +78,32 @@ function readPortFromPlist(name: string): number | undefined {
   return undefined;
 }
 
+function unescapeXml(str: string): string {
+  return str
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
+}
+
+/**
+ * Read the WorkingDirectory embedded in the installed plist. Returns
+ * undefined when the agent isn't installed or the value can't be parsed.
+ */
+function readWorkDirFromPlist(name: string): string | undefined {
+  const plistPath = getPlistPath(name);
+  if (!existsSync(plistPath)) return undefined;
+  try {
+    const content = readFileSync(plistPath, 'utf-8');
+    const match = content.match(/WorkingDirectory<\/key>\s*<string>([^<]+)<\/string>/);
+    if (match) return unescapeXml(match[1]);
+  } catch {
+    // plist missing or unreadable
+  }
+  return undefined;
+}
+
 // ─── Plist Generation ────────────────────────────────────────
 
 export function generatePlist(config: AgentStartConfig): string {
@@ -273,6 +299,7 @@ export class LaunchdManager implements ProcessManager {
 
       const pid = parseInt(pidStr, 10);
       const port = readPortFromPlist(name);
+      const workingDirectory = readWorkDirFromPlist(name);
 
       const result: AgentStatusInfo = {
         name,
@@ -280,6 +307,7 @@ export class LaunchdManager implements ProcessManager {
         pid,
         port,
         platform: 'launchd',
+        workingDirectory,
       };
 
       // Try to enrich with HTTP status probe
@@ -343,6 +371,7 @@ export class LaunchdManager implements ProcessManager {
           pid,
           port: readPortFromPlist(name),
           platform: 'launchd',
+          workingDirectory: readWorkDirFromPlist(name),
         });
       }
 
@@ -375,15 +404,21 @@ export class LaunchdManager implements ProcessManager {
       const child = spawn('tail', ['-f', ...existingFiles], {
         stdio: 'inherit',
       });
-      // The child will stream until the process is killed
-      await new Promise<void>((resolve) => {
-        child.on('close', () => resolve());
-        // Handle SIGINT gracefully
-        process.on('SIGINT', () => {
-          child.kill();
-          resolve();
+      const onSigint = () => {
+        child.kill();
+      };
+      try {
+        // The child will stream until the process is killed
+        await new Promise<void>((resolve) => {
+          child.on('close', () => resolve());
+          // Handle SIGINT gracefully
+          process.on('SIGINT', onSigint);
         });
-      });
+      } finally {
+        // Always remove our listener so repeated `agent logs -f` calls don't
+        // accumulate SIGINT handlers on the process.
+        process.off('SIGINT', onSigint);
+      }
     } else {
       for (const file of existingFiles) {
         const output = exec(`tail -n ${lines} "${file}"`, { ignoreError: true });

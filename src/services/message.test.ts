@@ -213,3 +213,39 @@ test('default subject routing does not synthesize a subject from transport type'
 
   expect(handled).toBe(false);
 });
+
+test('stop unregisters the webhook route so a restart does not leave a stale route', async () => {
+  const removed: string[] = [];
+  const service = new MessageService({
+    webhookPath: '/messages',
+    handlers: { work_order: async () => {} },
+  });
+  const context = {
+    agentName: 'test-agent',
+    server: {
+      addRoute() {},
+      removeRoute(method: string, path: string) { removed.push(`${method} ${path}`); },
+    },
+  } as unknown as ServiceContext;
+
+  await service.start(context);
+  await service.stop();
+
+  expect(removed).toContain('POST /messages');
+});
+
+test('stop is safe with a minimal server that only implements addRoute', async () => {
+  const service = new MessageService({
+    webhookPath: '/messages',
+    handlers: { work_order: async () => {} },
+  });
+  const context = {
+    agentName: 'test-agent',
+    server: { addRoute() {} },
+  } as unknown as ServiceContext;
+
+  await service.start(context);
+  // Must not throw even though removeRoute is absent.
+  await service.stop();
+  expect(true).toBe(true);
+});
