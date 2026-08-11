@@ -1,6 +1,6 @@
 {
   "name": "@derivativelabs/agent-process",
-  "version": "2.1.2",
+  "version": "3.0.0",
   "description": "Platform-native agent daemon runtime. Library-first API (agentStart/agentStop/agentFleet) with launchd (macOS), systemd (Linux), and pm2 (Windows) backends.",
   "type": "module",
   "main": "dist/index.js",

@@ -74,9 +74,18 @@ export class HeartbeatService implements Service {
       this.retryTimer = null;
     }
 
-    // Let any in-flight handler finish so stop() is a true graceful-shutdown
-    // boundary and the handler can't outlive the service.
-    if (this.activeRun) await this.activeRun.catch(() => {});
+    // Give any in-flight handler a short grace window to finish so stop() is a
+    // graceful-shutdown boundary, but never block shutdown on a stuck handler
+    // (e.g. hung network I/O) — that would let the signal path's force-exit
+    // timer fire and turn a clean shutdown into an exit-1 timeout. After the
+    // grace the handler may still resolve in the background; the process is
+    // shutting down anyway.
+    if (this.activeRun) {
+      await Promise.race([
+        this.activeRun.catch(() => {}),
+        new Promise<void>((r) => setTimeout(r, 1000)),
+      ]);
+    }
 
     console.log('[heartbeat] Stopped');
   }

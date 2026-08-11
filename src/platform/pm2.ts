@@ -156,6 +156,7 @@ export class PM2Manager implements ProcessManager {
           : undefined,
         restarts: proc.pm2_env?.restart_time,
         platform: 'pm2',
+        workingDirectory: proc.pm2_env?.cwd,
       };
     } catch {
       return { name, state: 'unknown', platform: 'pm2' };
@@ -201,6 +202,7 @@ export class PM2Manager implements ProcessManager {
               : undefined,
             restarts: proc.pm2_env?.restart_time,
             platform: 'pm2',
+            workingDirectory: proc.pm2_env?.cwd,
           };
         });
     } catch {

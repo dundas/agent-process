@@ -134,6 +134,20 @@ describe('generatePlist', () => {
     const plist = generatePlist(config);
     expect(plist).toContain('a=1&amp;b=2');
   });
+
+  test('threads a worktree-suffixed name into label and log paths', () => {
+    const config: AgentStartConfig = {
+      name: 'my-agent-a1b2c3d4',
+      script: '/tmp/test.ts',
+      workingDirectory: '/tmp/wt-a',
+    };
+    const plist = generatePlist(config);
+    expect(plist).toContain('<string>com.dundas.my-agent-a1b2c3d4</string>');
+    expect(plist).toContain('my-agent-a1b2c3d4.out.log</string>');
+    expect(plist).toContain('my-agent-a1b2c3d4.err.log</string>');
+    expect(plist).toContain('<key>WorkingDirectory</key>');
+    expect(plist).toContain('<string>/tmp/wt-a</string>');
+  });
 });
 
 // ─── LaunchdManager Class Tests ──────────────────────────────

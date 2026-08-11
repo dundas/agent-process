@@ -6,6 +6,7 @@
  */
 
 import { agentFleet } from '../../api';
+import { basename } from 'path';
 import { parseArgs, formatTable } from '../util';
 
 function formatDuration(ms?: number): string {
@@ -36,14 +37,15 @@ export async function cmdFleet(args: string[]) {
     return;
   }
 
-  const headers = ['Name', 'State', 'PID', 'Memory', 'Uptime', 'Platform', 'Restarts'];
+  const headers = ['Name', 'State', 'PID', 'Memory', 'Uptime', 'Platform', 'Restarts', 'Dir'];
   const rows = list.map(s => {
     const pid = s.pid ? String(s.pid) : '-';
     const mem = s.memory ?? '-';
     const uptime = formatDuration(s.uptime);
     const restarts = s.restarts !== undefined ? String(s.restarts) : '-';
+    const dir = s.workingDirectory ? basename(s.workingDirectory) : '-';
 
-    return [s.name, s.state, pid, mem, uptime, s.platform, restarts];
+    return [s.name, s.state, pid, mem, uptime, s.platform, restarts, dir];
   });
 
   console.log('\n' + formatTable(headers, rows));

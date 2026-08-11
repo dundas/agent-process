@@ -39,30 +39,60 @@ function isProcessRunning(pid: number): boolean {
 }
 
 /**
- * Get the start time of a running process as a human-readable date string.
+ * Get the elapsed uptime of a running process in seconds via `ps -o etime=`.
  * Returns null if it cannot be determined (e.g. on platforms without `ps`).
+ * Uses elapsed time rather than a wall-clock start time so the comparison is
+ * independent of the system timezone and of how `Date.parse` interprets the
+ * locale-formatted `lstart` string.
  */
-function getProcessStartTime(pid: number): string | null {
+function getProcessUptimeSeconds(pid: number): number | null {
   try {
-    return execSync(`ps -p ${pid} -o lstart=`, { encoding: 'utf-8', timeout: 5000 }).trim();
+    const etime = execSync(`ps -p ${pid} -o etime=`, { encoding: 'utf-8', timeout: 5000 }).trim();
+    return parseEtimeSeconds(etime);
   } catch {
     return null;
   }
 }
 
 /**
- * Returns true if the process identified by `pid` started at or before the
- * given ISO timestamp (allowing for a small clock skew). Returns true
- * (conservative) when the start time cannot be determined, so we never
- * accidentally clobber a live agent's lock due to a failed `ps` lookup.
+ * Parse a `ps etime` value (`[[dd-]hh:]mm:ss`) into seconds.
+ * Returns null for an unparseable value.
  */
-function isProcessStartedBefore(pid: number, sinceIso: string): boolean {
-  const startTime = getProcessStartTime(pid);
-  if (!startTime) return true; // conservative: assume it's the original holder
-  const startMs = Date.parse(startTime);
-  const sinceMs = Date.parse(sinceIso);
-  if (isNaN(startMs) || isNaN(sinceMs)) return true; // conservative
-  return startMs <= sinceMs + 2000; // 2s skew tolerance
+function parseEtimeSeconds(etime: string): number | null {
+  let days = 0;
+  let rest = etime;
+  if (rest.includes('-')) {
+    const [d, r] = rest.split('-');
+    days = parseInt(d, 10);
+    rest = r;
+  }
+  const parts = rest.split(':').map((n) => parseInt(n, 10));
+  if (parts.some((n) => isNaN(n))) return null;
+  let hh = 0, mm = 0, ss = 0;
+  if (parts.length === 3) [hh, mm, ss] = parts;
+  else if (parts.length === 2) [mm, ss] = parts;
+  else if (parts.length === 1) [ss] = parts;
+  else return null;
+  return days * 86400 + hh * 3600 + mm * 60 + ss;
+}
+
+/**
+ * Returns true if the process currently running at `pid` is *younger* than the
+ * lock (i.e. it started after the lock was acquired), which means the PID was
+ * recycled after the original holder died and the lock is safe to reclaim.
+ * Returns false (conservative — do not reclaim) when the uptime can't be
+ * determined, so a failed `ps` lookup on a non-Unix host never clobbers a live
+ * agent's lock.
+ */
+function isProcessYoungerThanLock(pid: number, acquiredAtIso: string): boolean {
+  const uptime = getProcessUptimeSeconds(pid);
+  if (uptime === null) return false; // conservative: can't verify, don't reclaim
+  const acquiredMs = Date.parse(acquiredAtIso);
+  if (isNaN(acquiredMs)) return false;
+  const lockAgeSec = (Date.now() - acquiredMs) / 1000;
+  if (lockAgeSec < 0) return false; // clock moved backwards; be safe
+  const SKEW_SEC = 3; // tolerate measurement jitter so a genuine holder is never reclaimed
+  return uptime < lockAgeSec - SKEW_SEC;
 }
 
 export function acquireLock(agentName: string, options: LockOptions = {}): ProcessLock | null {
@@ -82,10 +112,10 @@ export function acquireLock(agentName: string, options: LockOptions = {}): Proce
 
       if (isProcessRunning(existing.pid)) {
         // The PID is alive, but it could be a recycled PID: the original holder
-        // died and the OS reused its PID for an unrelated process. Verify the
-        // running process started before the lock was acquired; if it started
-        // after, the PID was recycled and the lock is safe to reclaim.
-        if (existing.acquiredAt && !isProcessStartedBefore(existing.pid, existing.acquiredAt)) {
+        // died and the OS reused its PID for an unrelated process. If the
+        // process now running at that PID is younger than the lock, the PID was
+        // recycled and the stale lock is safe to reclaim.
+        if (existing.acquiredAt && isProcessYoungerThanLock(existing.pid, existing.acquiredAt)) {
           // PID recycled after lock was acquired — clear stale lock
           fs.unlinkSync(lockFile);
         } else {
@@ -161,8 +191,12 @@ export function setupSignals(callbacks: SignalCallbacks, options: { forceExitMs?
         .catch(() => { clearForceTimer(); process.exit(1); });
     } else {
       // Synchronous shutdown completed — disarm the force-exit timer so it
-      // cannot fire later and spuriously kill the process.
+      // cannot fire later and spuriously kill the process, then exit cleanly.
+      // Installing a signal handler suppresses Node's default SIGINT/SIGTERM
+      // termination, so we must exit explicitly (otherwise a `() => void`
+      // callback would leave the process running).
       clearForceTimer();
+      process.exit(0);
     }
   };
 

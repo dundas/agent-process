@@ -87,6 +87,11 @@ export interface AgentStatusInfo {
 
   /** Platform managing this agent. */
   platform: Platform;
+
+  /** Working directory the agent was installed from (read back from the
+   * platform service config). Useful for telling worktree-isolated agents
+   * apart in fleet listings. */
+  workingDirectory?: string;
 }
 
 // ─── Log Options ─────────────────────────────────────────────
